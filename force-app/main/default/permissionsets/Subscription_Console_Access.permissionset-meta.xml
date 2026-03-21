@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Subscription Console Access</label>
+    <description>Grants read, create, edit access to Subscription__c object and all fields. Assign to users who need to use the Subscription Management Console LWC.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+
+    <!-- ── Object-level permissions ── -->
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Subscription__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+
+    <!-- ── Field-level permissions ── -->
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Subscription__c.SubscriberId__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Subscription__c.PlanType__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Subscription__c.StartDate__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Subscription__c.EndDate__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>

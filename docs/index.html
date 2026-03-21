@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Subscription Management Console — Live Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:#060d1a; --bg2:#0a1628; --bg3:#0c1d34;
+  --card:rgba(11,24,48,0.95);
+  --border:rgba(0,161,224,0.15); --border-hi:rgba(0,161,224,0.4);
+  --blue:#0070d2; --blue-hi:#00a1e0; --cyan:#00c3e3;
+  --green:#00b388; --orange:#ff6200; --yellow:#ffd700; --red:#c23934;
+  --text:#e8f4fd; --text2:#96b8d0; --text3:#4e7a96; --text4:#2e5570;
+  --r:10px; --r-sm:6px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Outfit',sans-serif;min-height:100vh;
+  background-image:radial-gradient(ellipse 70% 40% at 50% 0%,rgba(0,112,210,0.08) 0%,transparent 60%);}
+a{text-decoration:none;color:inherit;}
+
+/* ── Top bar ── */
+.topbar{background:rgba(6,13,26,.9);border-bottom:1px solid var(--border);
+  padding:.75rem 2rem;display:flex;align-items:center;justify-content:space-between;
+  backdrop-filter:blur(16px);position:sticky;top:0;z-index:100;}
+.topbar-logo{font-family:'DM Mono',monospace;font-size:.7rem;letter-spacing:.15em;
+  text-transform:uppercase;color:var(--blue-hi);}
+.topbar-links{display:flex;gap:1rem;}
+.topbar-link{font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--text3);padding:.3rem .75rem;border-radius:4px;
+  border:1px solid var(--border);transition:color .2s,border-color .2s;}
+.topbar-link:hover{color:var(--blue-hi);border-color:var(--blue-hi);}
+.topbar-link.primary{background:var(--blue);color:#fff;border-color:var(--blue);}
+.topbar-link.primary:hover{background:var(--blue-hi);}
+
+/* ── Hero ── */
+.hero{padding:3rem 2rem 2rem;max-width:1200px;margin:0 auto;}
+.hero-eyebrow{font-family:'DM Mono',monospace;font-size:.62rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--blue-hi);margin-bottom:.6rem;}
+.hero-title{font-size:clamp(1.6rem,3.5vw,2.6rem);font-weight:700;color:var(--text);
+  line-height:1.2;margin-bottom:.6rem;}
+.hero-sub{font-size:.95rem;color:var(--text2);line-height:1.7;max-width:600px;margin-bottom:1.2rem;}
+.hero-tags{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:2rem;}
+.tag{font-family:'DM Mono',monospace;font-size:.57rem;letter-spacing:.05em;
+  padding:.2rem .65rem;border-radius:100px;background:rgba(0,161,224,.07);
+  border:1px solid rgba(0,161,224,.2);color:var(--text3);}
+
+/* ── Architecture strip ── */
+.arch-strip{background:var(--bg3);border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+  padding:1.5rem 2rem;margin-bottom:2rem;}
+.arch-strip-inner{max-width:1200px;margin:0 auto;}
+.arch-label{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--blue-hi);margin-bottom:1rem;display:block;}
+.arch-flow{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;}
+.arch-node{font-family:'DM Mono',monospace;font-size:.68rem;padding:.4rem .9rem;
+  border-radius:5px;border:1px solid var(--border);color:var(--text2);
+  background:var(--card);white-space:nowrap;}
+.arch-node.parent{border-color:var(--blue);color:var(--blue-hi);background:rgba(0,112,210,.1);}
+.arch-node.child{border-color:rgba(0,161,224,.3);color:var(--text);}
+.arch-node.apex{border-color:rgba(0,195,227,.3);color:var(--cyan);}
+.arch-arrow{color:var(--text4);font-size:.8rem;}
+
+/* ── Demo container ── */
+.demo-wrap{max-width:1200px;margin:0 auto;padding:0 2rem 4rem;}
+.demo-label{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.2em;
+  text-transform:uppercase;color:var(--text4);margin-bottom:1rem;display:block;}
+
+/* ── SLDS-like Card ── */
+.sf-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);overflow:hidden;}
+.sf-card-header{background:rgba(0,112,210,.08);border-bottom:1px solid var(--border);
+  padding:.85rem 1.2rem;display:flex;align-items:center;gap:.6rem;}
+.sf-card-icon{width:32px;height:32px;border-radius:6px;background:var(--blue);
+  display:flex;align-items:center;justify-content:center;font-size:.9rem;flex-shrink:0;}
+.sf-card-title{font-size:.95rem;font-weight:600;color:var(--text);}
+.sf-card-body{padding:1rem 1.2rem;}
+
+/* ── Filter bar ── */
+.filter-bar{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:.6rem;
+  padding:.85rem 1.2rem;background:rgba(0,161,224,.03);border-bottom:1px solid var(--border);}
+.filter-group label{font-family:'DM Mono',monospace;font-size:.55rem;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--text4);display:block;margin-bottom:.3rem;}
+.filter-group select,.filter-group input{width:100%;background:rgba(6,13,26,.8);
+  border:1px solid var(--border);border-radius:4px;color:var(--text2);
+  font-family:'DM Mono',monospace;font-size:.68rem;padding:.38rem .6rem;
+  outline:none;transition:border-color .2s;}
+.filter-group select:focus,.filter-group input:focus{border-color:var(--blue-hi);}
+.filter-group select option{background:#0a1628;}
+.filter-clear{align-self:flex-end;}
+.filter-clear button{width:100%;background:transparent;border:1px solid var(--border);
+  color:var(--text3);font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.06em;
+  padding:.4rem;border-radius:4px;cursor:pointer;transition:border-color .2s,color .2s;}
+.filter-clear button:hover{border-color:var(--blue-hi);color:var(--blue-hi);}
+
+/* ── Toolbar ── */
+.toolbar{padding:.6rem 1.2rem;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;gap:.5rem;flex-wrap:wrap;}
+.record-count{font-family:'DM Mono',monospace;font-size:.62rem;color:var(--text4);}
+.toolbar-actions{display:flex;gap:.4rem;flex-wrap:wrap;}
+.tb-btn{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.05em;
+  padding:.32rem .8rem;border-radius:4px;border:1px solid var(--border);
+  color:var(--text3);background:transparent;cursor:pointer;
+  transition:all .18s;display:inline-flex;align-items:center;gap:.3rem;}
+.tb-btn:hover{border-color:var(--blue-hi);color:var(--blue-hi);}
+.tb-btn.brand{background:var(--blue);color:#fff;border-color:var(--blue);}
+.tb-btn.brand:hover{background:var(--blue-hi);}
+.tb-btn:disabled{opacity:.35;cursor:not-allowed;}
+
+/* ── Datatable ── */
+.dt-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:.8rem;}
+thead tr{border-bottom:2px solid var(--border);}
+thead th{font-family:'DM Mono',monospace;font-size:.55rem;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--text4);padding:.6rem 1rem;text-align:left;
+  white-space:nowrap;user-select:none;cursor:pointer;}
+thead th:hover{color:var(--blue-hi);}
+tbody tr{border-bottom:1px solid rgba(0,161,224,.06);transition:background .15s;}
+tbody tr:hover{background:rgba(0,161,224,.04);}
+tbody tr.selected{background:rgba(0,112,210,.08);}
+tbody td{padding:.6rem 1rem;color:var(--text2);vertical-align:middle;}
+.cb{width:14px;height:14px;accent-color:var(--blue);cursor:pointer;}
+
+/* Status badge */
+.badge{font-family:'DM Mono',monospace;font-size:.54rem;letter-spacing:.05em;
+  padding:.15rem .55rem;border-radius:100px;font-weight:500;}
+.badge-active{background:rgba(0,179,136,.15);color:#00b388;border:1px solid rgba(0,179,136,.3);}
+.badge-suspended{background:rgba(255,98,0,.12);color:#ff6200;border:1px solid rgba(255,98,0,.25);}
+.badge-cancelled{background:rgba(194,57,52,.12);color:#e57373;border:1px solid rgba(194,57,52,.25);}
+.badge-pending{background:rgba(0,161,224,.1);color:var(--blue-hi);border:1px solid rgba(0,161,224,.25);}
+
+/* Row actions */
+.row-action-btn{font-family:'DM Mono',monospace;font-size:.55rem;padding:.2rem .5rem;
+  border-radius:3px;border:1px solid var(--border);color:var(--text4);
+  background:transparent;cursor:pointer;transition:all .15s;}
+.row-action-btn:hover{border-color:var(--blue-hi);color:var(--blue-hi);}
+
+/* ── Pagination ── */
+.pagination{padding:.7rem 1.2rem;border-top:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;}
+.page-info{font-family:'DM Mono',monospace;font-size:.6rem;color:var(--text4);}
+.page-controls{display:flex;align-items:center;gap:.4rem;}
+.page-btn{background:transparent;border:1px solid var(--border);color:var(--text3);
+  font-family:'DM Mono',monospace;font-size:.65rem;padding:.3rem .7rem;border-radius:4px;
+  cursor:pointer;transition:all .18s;}
+.page-btn:hover:not(:disabled){border-color:var(--blue-hi);color:var(--blue-hi);}
+.page-btn:disabled{opacity:.3;cursor:not-allowed;}
+.page-num{font-family:'DM Mono',monospace;font-size:.62rem;color:var(--text3);min-width:60px;text-align:center;}
+
+/* ── Toast ── */
+.toast-wrap{position:fixed;bottom:2rem;right:2rem;display:flex;flex-direction:column;gap:.5rem;z-index:999;}
+.toast{background:var(--card);border:1px solid var(--border);border-radius:var(--r);
+  padding:.75rem 1.1rem;display:flex;align-items:center;gap:.6rem;
+  font-size:.82rem;box-shadow:0 8px 24px rgba(0,0,0,.4);
+  animation:slideToast .3s ease;min-width:220px;}
+.toast.success{border-color:rgba(0,179,136,.4);}
+.toast.error{border-color:rgba(194,57,52,.4);}
+@keyframes slideToast{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:none;}}
+
+/* ── Decision cards ── */
+.decisions{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.75rem;margin-top:2.5rem;}
+.decision-card{background:var(--card);border:1px solid var(--border);border-radius:var(--r);padding:1.2rem 1.3rem;
+  transition:border-color .2s;}
+.decision-card:hover{border-color:var(--border-hi);}
+.decision-num{font-family:'DM Mono',monospace;font-size:.55rem;letter-spacing:.12em;
+  text-transform:uppercase;color:var(--blue-hi);margin-bottom:.4rem;}
+.decision-title{font-size:.9rem;font-weight:700;color:var(--text);margin-bottom:.5rem;}
+.decision-body{font-size:.78rem;color:var(--text3);line-height:1.65;}
+.decision-body code{font-family:'DM Mono',monospace;color:var(--cyan);font-size:.72rem;}
+
+/* ── Footer ── */
+.footer{border-top:1px solid var(--border);padding:1.2rem 2rem;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;}
+.footer-name{font-family:'DM Mono',monospace;font-size:.6rem;letter-spacing:.1em;color:var(--text4);}
+.footer-links{display:flex;gap:1rem;}
+.footer-link{font-family:'DM Mono',monospace;font-size:.6rem;color:var(--text4);
+  transition:color .2s;}
+.footer-link:hover{color:var(--blue-hi);}
+
+@media(max-width:640px){
+  .topbar{padding:.6rem 1rem;}
+  .hero,.demo-wrap{padding-left:1rem;padding-right:1rem;}
+  .arch-strip{padding:1.2rem 1rem;}
+  .filter-bar{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- Top bar -->
+<div class="topbar">
+  <span class="topbar-logo">📋 Subscription Management Console</span>
+  <div class="topbar-links">
+    <a href="https://github.com/hritick84ya/subscription-management-console/blob/main/docs/architecture.md" target="_blank" class="topbar-link">📐 Architecture</a>
+    <a href="https://github.com/hritick84ya/subscription-management-console" target="_blank" class="topbar-link">🐙 GitHub</a>
+    <a href="https://www.linkedin.com/in/hritick-chourasia/" target="_blank" class="topbar-link primary">💼 Hire Me</a>
+  </div>
+</div>
+
+<!-- Hero -->
+<div class="hero">
+  <p class="hero-eyebrow">LWC · Apex · lightning-datatable · Wipro × BCCL / Times of India</p>
+  <h1 class="hero-title">Subscription Management Console</h1>
+  <p class="hero-sub">
+    Production LWC system managing 10K+ subscriber records. Server-side OFFSET pagination,
+    draft-values bulk upsert, layered Apex service + selector architecture, and
+    full CRUD/FLS security enforcement.
+  </p>
+  <div class="hero-tags">
+    <span class="tag">LWC</span>
+    <span class="tag">lightning-datatable</span>
+    <span class="tag">@wire</span>
+    <span class="tag">CustomEvents</span>
+    <span class="tag">Batch Apex</span>
+    <span class="tag">OFFSET Pagination</span>
+    <span class="tag">Draft-Values Pattern</span>
+    <span class="tag">WITH SECURITY_ENFORCED</span>
+    <span class="tag">Service Layer</span>
+    <span class="tag">Selector Pattern</span>
+  </div>
+</div>
+
+<!-- Architecture strip -->
+<div class="arch-strip">
+  <div class="arch-strip-inner">
+    <span class="arch-label">Component & Apex Flow</span>
+    <div class="arch-flow">
+      <span class="arch-node parent">subscriptionConsole (Parent · owns state)</span>
+      <span class="arch-arrow">→</span>
+      <span class="arch-node child">subscriptionFilters (filterchange ↑)</span>
+      <span class="arch-arrow">+</span>
+      <span class="arch-node child">subscriptionDataTable (rowaction · pagechange ↑)</span>
+      <span class="arch-arrow">→</span>
+      <span class="arch-node apex">SubscriptionService (Apex)</span>
+      <span class="arch-arrow">→</span>
+      <span class="arch-node apex">SubscriptionSelector (SOQL + FLS)</span>
+      <span class="arch-arrow">→</span>
+      <span class="arch-node">Subscription__c</span>
+    </div>
+  </div>
+</div>
+
+<!-- Demo -->
+<div class="demo-wrap">
+  <span class="demo-label">Interactive Demo — simulates the LWC component behaviour</span>
+
+  <div class="sf-card">
+
+    <!-- Card header -->
+    <div class="sf-card-header">
+      <div class="sf-card-icon">📋</div>
+      <span class="sf-card-title">Subscription Management Console</span>
+    </div>
+
+    <!-- Filter bar (subscriptionFilters child) -->
+    <div class="filter-bar">
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="f-status" onchange="applyFilters()">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Suspended">Suspended</option>
+          <option value="Cancelled">Cancelled</option>
+          <option value="Pending">Pending</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Plan Type</label>
+        <select id="f-plan" onchange="applyFilters()">
+          <option value="">All Plans</option>
+          <option value="Digital">Digital</option>
+          <option value="Print">Print</option>
+          <option value="Combo">Combo</option>
+          <option value="Premium">Premium</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Search ID</label>
+        <input id="f-search" type="search" placeholder="SUB-..." oninput="applyFilters()"/>
+      </div>
+      <div class="filter-clear">
+        <button onclick="clearFilters()">Clear Filters</button>
+      </div>
+    </div>
+
+    <!-- Toolbar -->
+    <div class="toolbar">
+      <span class="record-count" id="rec-count">Loading...</span>
+      <div class="toolbar-actions">
+        <button class="tb-btn" id="btn-activate" disabled onclick="bulkActivate()">✓ Activate Selected</button>
+        <button class="tb-btn" id="btn-suspend" disabled onclick="bulkSuspend()">⏸ Suspend Selected</button>
+        <button class="tb-btn brand" id="btn-save" style="display:none" onclick="saveChanges()">💾 Save Changes</button>
+        <button class="tb-btn" id="btn-cancel" style="display:none" onclick="cancelDrafts()">✕ Cancel</button>
+      </div>
+    </div>
+
+    <!-- Datatable (subscriptionDataTable child) -->
+    <div class="dt-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th><input type="checkbox" class="cb" id="select-all" onchange="toggleAll(this)"/></th>
+            <th onclick="sortBy('id')">Subscriber ID ↕</th>
+            <th onclick="sortBy('status')">Status ↕</th>
+            <th onclick="sortBy('plan')">Plan Type ↕</th>
+            <th onclick="sortBy('start')">Start Date ↕</th>
+            <th onclick="sortBy('end')">End Date ↕</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="dt-body"></tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    <div class="pagination">
+      <span class="page-info" id="page-info"></span>
+      <div class="page-controls">
+        <button class="page-btn" id="btn-prev" onclick="prevPage()">← Prev</button>
+        <span class="page-num" id="page-num"></span>
+        <button class="page-btn" id="btn-next" onclick="nextPage()">Next →</button>
+      </div>
+      <div>
+        <select onchange="changePageSize(this.value)" style="background:transparent;border:1px solid var(--border);color:var(--text3);font-family:'DM Mono',monospace;font-size:.6rem;padding:.28rem .5rem;border-radius:4px;">
+          <option value="10">10 / page</option>
+          <option value="25" selected>25 / page</option>
+          <option value="50">50 / page</option>
+        </select>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Design decisions -->
+  <div class="decisions">
+    <div class="decision-card">
+      <div class="decision-num">Decision 01</div>
+      <div class="decision-title">OFFSET-SOQL Pagination</div>
+      <div class="decision-body">Client-side loading of 10K+ rows caused heap limit violations in profiling. Cursor-based pagination requires a stable unique sort field. <code>OFFSET</code> gives predictable, governor-limit-safe behaviour at this data volume.</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-num">Decision 02</div>
+      <div class="decision-title">State Ownership in Parent</div>
+      <div class="decision-body">All state — <code>filterState</code>, <code>currentPage</code>, <code>selectedRows</code>, <code>draftValues</code> — lives in the parent. Children receive slices via <code>@api</code> and emit intent upward via <code>CustomEvent</code>. No child calls Apex directly.</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-num">Decision 03</div>
+      <div class="decision-title">Draft-Values Bulk Upsert</div>
+      <div class="decision-body">Inline edits accumulate in a <code>Map&lt;Id, draft&gt;</code> client-side. A single <code>upsert</code> on Save commit avoids per-row DML that would scatter across the 150 DML statement governor limit.</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-num">Decision 04</div>
+      <div class="decision-title">CustomEvents over LMS</div>
+      <div class="decision-body">All components share a DOM ancestor. LMS is only correct when components have no shared ancestor. Using LMS here would add unnecessary complexity and obscure the coupling chain.</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-num">Decision 05</div>
+      <div class="decision-title">Imperative Apex vs @wire</div>
+      <div class="decision-body">Data loads are triggered by user actions — filter change, page change. <code>@wire</code> is reactive on property changes. Imperative gives the parent explicit control over exactly when a reload happens.</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-num">Decision 06</div>
+      <div class="decision-title">WITH SECURITY_ENFORCED</div>
+      <div class="decision-body">All SOQL uses <code>WITH SECURITY_ENFORCED</code> in the Selector layer. Every consumer of the selector inherits CRUD/FLS enforcement automatically — no ad-hoc checks scattered across the codebase.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Footer -->
+<div class="footer">
+  <span class="footer-name">HRITICK CHOURASIA — Salesforce Developer</span>
+  <div class="footer-links">
+    <a href="https://github.com/hritick84ya" target="_blank" class="footer-link">GitHub</a>
+    <a href="https://www.linkedin.com/in/hritick-chourasia/" target="_blank" class="footer-link">LinkedIn</a>
+    <a href="https://www.salesforce.com/trailblazer/hritickchourasia" target="_blank" class="footer-link">Trailhead</a>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-wrap" id="toasts"></div>
+
+<script>
+// ── Data generation ──────────────────────────────────────────────
+const STATUSES = ['Active','Active','Active','Suspended','Pending','Cancelled'];
+const PLANS    = ['Digital','Print','Combo','Premium','Digital','Print'];
+
+function rnd(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function fmtDate(d){ return d.toISOString().split('T')[0]; }
+
+const ALL_DATA = Array.from({length:127}, (_,i) => ({
+  id    : `SUB-${String(i+1).padStart(5,'0')}`,
+  status: rnd(STATUSES),
+  plan  : rnd(PLANS),
+  start : fmtDate(new Date(Date.now() - Math.random()*365*2*864e5)),
+  end   : fmtDate(new Date(Date.now() + Math.random()*365*864e5)),
+  _draft: false
+}));
+
+// ── State ────────────────────────────────────────────────────────
+let filtered    = [...ALL_DATA];
+let selected    = new Set();
+let drafts      = new Map();
+let currentPage = 1;
+let pageSize    = 25;
+let sortField   = 'id';
+let sortAsc     = true;
+
+// ── Filter ───────────────────────────────────────────────────────
+function applyFilters(){
+  const status = document.getElementById('f-status').value;
+  const plan   = document.getElementById('f-plan').value;
+  const search = document.getElementById('f-search').value.toLowerCase();
+  currentPage  = 1;
+  selected.clear();
+
+  filtered = ALL_DATA.filter(r =>
+    (!status || r.status === status) &&
+    (!plan   || r.plan   === plan)   &&
+    (!search || r.id.toLowerCase().includes(search))
+  );
+  render();
+}
+
+function clearFilters(){
+  document.getElementById('f-status').value = '';
+  document.getElementById('f-plan').value   = '';
+  document.getElementById('f-search').value = '';
+  applyFilters();
+}
+
+// ── Sort ─────────────────────────────────────────────────────────
+function sortBy(field){
+  if(sortField === field) sortAsc = !sortAsc;
+  else { sortField = field; sortAsc = true; }
+  render();
+}
+
+function getSorted(){
+  return [...filtered].sort((a,b)=>{
+    let av = a[sortField]||'', bv = b[sortField]||'';
+    return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+  });
+}
+
+// ── Pagination ───────────────────────────────────────────────────
+function totalPages(){ return Math.max(1, Math.ceil(filtered.length / pageSize)); }
+function prevPage(){ if(currentPage>1){ currentPage--; render(); } }
+function nextPage(){ if(currentPage<totalPages()){ currentPage++; render(); } }
+function changePageSize(v){ pageSize=Number(v); currentPage=1; render(); }
+
+// ── Selection ────────────────────────────────────────────────────
+function toggleRow(id, checked){
+  checked ? selected.add(id) : selected.delete(id);
+  updateToolbar();
+}
+function toggleAll(cb){
+  const page = getPage();
+  page.forEach(r => cb.checked ? selected.add(r.id) : selected.delete(r.id));
+  updateToolbar();
+  render();
+}
+
+// ── Drafts ───────────────────────────────────────────────────────
+function editStatus(id, val){
+  drafts.set(id, {...(drafts.get(id)||{}), status: val, id});
+  updateToolbar();
+}
+
+function saveChanges(){
+  drafts.forEach((d,id)=>{
+    const rec = ALL_DATA.find(r=>r.id===id);
+    if(rec && d.status) rec.status = d.status;
+  });
+  drafts.clear();
+  applyFilters();
+  toast('Changes saved successfully.','success');
+}
+
+function cancelDrafts(){
+  drafts.clear();
+  render();
+}
+
+// ── Bulk actions ─────────────────────────────────────────────────
+function bulkActivate(){
+  selected.forEach(id=>{
+    const r = ALL_DATA.find(x=>x.id===id);
+    if(r && r.status !== 'Cancelled') r.status = 'Active';
+  });
+  toast(`${selected.size} record(s) activated.`,'success');
+  selected.clear();
+  applyFilters();
+}
+
+function bulkSuspend(){
+  selected.forEach(id=>{
+    const r = ALL_DATA.find(x=>x.id===id);
+    if(r && r.status !== 'Cancelled') r.status = 'Suspended';
+  });
+  toast(`${selected.size} record(s) suspended.`,'success');
+  selected.clear();
+  applyFilters();
+}
+
+function rowActivate(id){ const r=ALL_DATA.find(x=>x.id===id); if(r){ r.status='Active'; applyFilters(); toast(`${id} activated.`,'success'); } }
+function rowSuspend(id) { const r=ALL_DATA.find(x=>x.id===id); if(r && r.status!=='Cancelled'){ r.status='Suspended'; applyFilters(); toast(`${id} suspended.`,'success'); } }
+
+// ── Render ───────────────────────────────────────────────────────
+function getPage(){
+  const sorted = getSorted();
+  const start  = (currentPage-1)*pageSize;
+  return sorted.slice(start, start+pageSize);
+}
+
+function badgeHtml(status){
+  const map = {Active:'badge-active',Suspended:'badge-suspended',Cancelled:'badge-cancelled',Pending:'badge-pending'};
+  return `<span class="badge ${map[status]||''}">${status}</span>`;
+}
+
+function render(){
+  const page  = getPage();
+  const tbody = document.getElementById('dt-body');
+  const start = (currentPage-1)*pageSize;
+  const end   = Math.min(start+pageSize, filtered.length);
+
+  tbody.innerHTML = page.map(r => {
+    const isSel   = selected.has(r.id);
+    const isDraft = drafts.has(r.id);
+    const dStatus = drafts.get(r.id)?.status || r.status;
+    return `<tr class="${isSel?'selected':''}${isDraft?' style="background:rgba(0,112,210,.06)"':''}">
+      <td><input type="checkbox" class="cb" ${isSel?'checked':''} onchange="toggleRow('${r.id}',this.checked)"/></td>
+      <td style="font-family:'DM Mono',monospace;font-size:.72rem;color:var(--blue-hi)">${r.id}</td>
+      <td>
+        <select style="background:transparent;border:none;font-family:'DM Mono',monospace;font-size:.72rem;cursor:pointer;color:inherit" onchange="editStatus('${r.id}',this.value)">
+          ${['Active','Suspended','Pending','Cancelled'].map(s=>`<option value="${s}" ${dStatus===s?'selected':''}>${s}</option>`).join('')}
+        </select>
+        ${isDraft?'<span style="font-size:.5rem;color:var(--orange);margin-left:2px">●edited</span>':''}
+      </td>
+      <td style="font-size:.78rem">${r.plan}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:.7rem">${r.start}</td>
+      <td style="font-family:'DM Mono',monospace;font-size:.7rem">${r.end}</td>
+      <td>
+        <button class="row-action-btn" onclick="rowActivate('${r.id}')">Activate</button>
+        <button class="row-action-btn" onclick="rowSuspend('${r.id}')" style="margin-left:3px">Suspend</button>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Pagination
+  document.getElementById('rec-count').textContent =
+    `${filtered.length} records · Page ${currentPage} of ${totalPages()}`;
+  document.getElementById('page-info').textContent =
+    `Showing ${start+1}–${end} of ${filtered.length}`;
+  document.getElementById('page-num').textContent =
+    `${currentPage} / ${totalPages()}`;
+  document.getElementById('btn-prev').disabled = currentPage <= 1;
+  document.getElementById('btn-next').disabled = currentPage >= totalPages();
+
+  // Select-all checkbox state
+  const allSel = page.every(r=>selected.has(r.id)) && page.length > 0;
+  document.getElementById('select-all').checked = allSel;
+
+  updateToolbar();
+}
+
+function updateToolbar(){
+  const hasSel    = selected.size > 0;
+  const hasDrafts = drafts.size  > 0;
+  document.getElementById('btn-activate').disabled = !hasSel;
+  document.getElementById('btn-suspend').disabled  = !hasSel;
+  document.getElementById('btn-activate').textContent = hasSel ? `✓ Activate (${selected.size})` : '✓ Activate Selected';
+  document.getElementById('btn-suspend').textContent  = hasSel ? `⏸ Suspend (${selected.size})`  : '⏸ Suspend Selected';
+  document.getElementById('btn-save').style.display   = hasDrafts ? 'inline-flex' : 'none';
+  document.getElementById('btn-cancel').style.display = hasDrafts ? 'inline-flex' : 'none';
+}
+
+// ── Toast ────────────────────────────────────────────────────────
+function toast(msg, type='success'){
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.innerHTML = `<span>${type==='success'?'✓':'✕'}</span><span>${msg}</span>`;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(), 3000);
+}
+
+// ── Init ─────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>

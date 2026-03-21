@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>PlanType__c</fullName>
+    <description>Subscription plan category. Used for filtering and reporting.</description>
+    <externalId>false</externalId>
+    <label>Plan Type</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Digital</fullName><default>false</default><label>Digital</label></value>
+            <value><fullName>Print</fullName><default>false</default><label>Print</label></value>
+            <value><fullName>Combo</fullName><default>false</default><label>Combo</label></value>
+            <value><fullName>Premium</fullName><default>false</default><label>Premium</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

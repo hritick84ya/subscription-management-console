@@ -1,0 +1,77 @@
+<template>
+    <div class="filter-bar slds-grid slds-wrap slds-gutters_small slds-m-bottom_small">
+
+        <!-- Status filter -->
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+            <lightning-combobox
+                name="status"
+                label="Status"
+                placeholder="All Statuses"
+                options={statusOptions}
+                value={status}
+                onchange={handleChange}
+                variant="label-stacked">
+            </lightning-combobox>
+        </div>
+
+        <!-- Plan Type filter -->
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_3-of-12">
+            <lightning-combobox
+                name="planType"
+                label="Plan Type"
+                placeholder="All Plans"
+                options={planOptions}
+                value={planType}
+                onchange={handleChange}
+                variant="label-stacked">
+            </lightning-combobox>
+        </div>
+
+        <!-- Start Date from -->
+        <div class="slds-col slds-size_1-of-2 slds-medium-size_2-of-12">
+            <lightning-input
+                type="date"
+                name="startDateFrom"
+                label="Start From"
+                value={startDateFrom}
+                onchange={handleChange}
+                variant="label-stacked">
+            </lightning-input>
+        </div>
+
+        <!-- Start Date to -->
+        <div class="slds-col slds-size_1-of-2 slds-medium-size_2-of-12">
+            <lightning-input
+                type="date"
+                name="startDateTo"
+                label="Start To"
+                value={startDateTo}
+                onchange={handleChange}
+                variant="label-stacked">
+            </lightning-input>
+        </div>
+
+        <!-- Search -->
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_2-of-12 filter-search">
+            <lightning-input
+                type="search"
+                name="searchTerm"
+                label="Search ID"
+                placeholder="Subscriber ID..."
+                value={searchTerm}
+                onchange={handleChange}
+                variant="label-stacked">
+            </lightning-input>
+        </div>
+
+        <!-- Clear -->
+        <div class="slds-col slds-size_1-of-1 slds-medium-size_1-of-12 filter-clear">
+            <lightning-button
+                label="Clear"
+                variant="neutral"
+                onclick={handleClear}>
+            </lightning-button>
+        </div>
+
+    </div>
+</template>

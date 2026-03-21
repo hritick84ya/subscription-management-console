@@ -1,0 +1,27 @@
+# Salesforce DX
+.sfdx/
+.sf/
+*.dup
+
+# Auth files — NEVER commit credentials
+auth-url.txt
+*.authurl
+
+# Node
+node_modules/
+npm-debug.log
+
+# VS Code
+.vscode/settings.json
+.vscode/launch.json
+
+# Test output
+test-results/
+*.junit.xml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

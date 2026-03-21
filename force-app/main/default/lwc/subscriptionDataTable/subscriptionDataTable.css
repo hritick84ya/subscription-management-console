@@ -1,0 +1,31 @@
+.datatable-wrapper {
+    overflow-x: auto;
+}
+
+.pagination {
+    padding: 0.5rem 0;
+    border-top: 1px solid #dddbda;
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+}
+
+.page-number {
+    line-height: 2rem;
+    min-width: 4rem;
+    text-align: center;
+    display: inline-block;
+}
+
+.empty-state {
+    min-height: 200px;
+}
+
+/* Fix page-size combobox label wrapping */
+.page-size-selector {
+    white-space: nowrap;
+}
+
+.page-size-selector lightning-combobox {
+    min-width: 90px;
+}
