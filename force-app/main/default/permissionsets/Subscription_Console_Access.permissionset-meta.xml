@@ -1,21 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>Subscription Console Access</label>
-    <description>Grants read, create, edit access to Subscription__c object and all fields. Assign to users who need to use the Subscription Management Console LWC.</description>
+    <description>Everything needed to use the Subscription Management Console: the Subscriptions app and tabs, the SubscriptionService Apex class, read/create/edit on Subscription__c and its fields. No delete.</description>
     <hasActivationRequired>false</hasActivationRequired>
-
-    <!-- ── Object-level permissions ── -->
-    <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>true</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>Subscription__c</object>
-        <viewAllRecords>true</viewAllRecords>
-    </objectPermissions>
-
-    <!-- ── Field-level permissions ── -->
+    <applicationVisibilities>
+        <application>Subscriptions</application>
+        <visible>true</visible>
+    </applicationVisibilities>
+    <classAccesses>
+        <apexClass>SubscriptionService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <!-- Status__c is required, so it is always readable and editable and takes no field permission. -->
     <fieldPermissions>
         <editable>true</editable>
         <field>Subscription__c.SubscriberId__c</field>
@@ -36,4 +32,21 @@
         <field>Subscription__c.EndDate__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Subscription__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <tabSettings>
+        <tab>Subscription_Console</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Subscription__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

@@ -1,160 +1,121 @@
 /**
- * subscriptionDataTable — Datatable Child
+ * subscriptionDataTable — datatable + pager (child)
  *
- * DESIGN DECISIONS:
+ * 1. NO APEX: imports no Apex methods. Data arrives via @api; intent leaves via CustomEvent.
+ * 2. NO BUSINESS STATE: selection, drafts, sort and paging are owned by the parent.
+ * 3. EVENTS:
+ *    - pagechange      { direction: 'first' | 'previous' | 'next' }
+ *    - pagesizechange  { pageSize }
+ *    - sort            { fieldName, sortDirection }
+ *    - rowaction       { action, row }
+ *    - selectionchange { selectedRows }
+ *    - save            { draftValues }
+ *    - cancel
  *
- * 1. ZERO APEX COUPLING — this component imports no Apex methods.
- *    All data arrives via @api. All intent leaves via CustomEvent.
- *
- * 2. STATE OWNERSHIP — this component holds NO business state.
- *    Selected rows, draft values, pagination are all owned by parent.
- *    This component is a pure renderer + event dispatcher.
- *
- * 3. EVENTS DISPATCHED:
- *    - rowaction       → parent handles action routing
- *    - selectionchange → parent tracks selected rows
- *    - draftvalueschange → parent accumulates drafts for bulk save
- *    - pagechange      → parent triggers new Apex call with new offset
+ * Keyset pagination moves one page at a time, so the pager offers
+ * first / previous / next rather than jumping to page N.
  *
  * @author  Hritick Chourasia
  * @github  https://github.com/hritick84ya
  */
+import { LightningElement, api } from 'lwc';
 
-import { LightningElement, api, track } from 'lwc';
-
-const PAGE_SIZE_OPTIONS = [
-    { label: '25',  value: '25'  },
-    { label: '50',  value: '50'  },
-    { label: '100', value: '100' }
+export const PAGE_SIZE_OPTIONS = [
+    { label: '25 rows', value: '25' },
+    { label: '50 rows', value: '50' },
+    { label: '100 rows', value: '100' }
 ];
 
+const numberFormat = new Intl.NumberFormat();
+
 export default class SubscriptionDataTable extends LightningElement {
-
-    // ── @api inputs (all state owned by parent) ────────────────────────────
-    @api data         = [];
-    @api columns      = [];
-    @api totalRecords = 0;
-    @api pageNumber   = 1;
-    @api pageSize     = 50;
-    @api draftValues  = [];
-
-    // ── Internal only ──────────────────────────────────────────────────────
-    @track _selectedIds = [];
+    @api records = [];
+    @api columns = [];
+    @api draftValues = [];
+    @api selectedRowIds = [];
+    @api sortedBy;
+    @api sortedDirection = 'asc';
+    @api pageNumber = 1;
+    @api pageSize = 50;
+    @api totalCount = 0;
+    @api countCapped = false;
+    @api hasMore = false;
+    @api isLoading = false;
 
     pageSizeOptions = PAGE_SIZE_OPTIONS;
 
-    // ── Computed properties ────────────────────────────────────────────────
+    // ── Computed ───────────────────────────────────────────────────────────
 
-    get noData() {
-        return !this.data || this.data.length === 0;
+    get hasRecords() {
+        return Array.isArray(this.records) && this.records.length > 0;
     }
-
-    get totalPages() {
-        return Math.max(1, Math.ceil(this.totalRecords / this.pageSize));
+    get showEmptyState() {
+        return !this.hasRecords && !this.isLoading;
     }
-
-    get isFirstPage() {
-        return this.pageNumber <= 1;
+    get rowOffset() {
+        return (this.pageNumber - 1) * this.pageSize;
     }
-
-    get isLastPage() {
-        return this.pageNumber >= this.totalPages;
-    }
-
     get rowStart() {
-        return ((this.pageNumber - 1) * this.pageSize) + 1;
+        return this.hasRecords ? numberFormat.format(this.rowOffset + 1) : '0';
     }
-
     get rowEnd() {
-        return Math.min(this.pageNumber * this.pageSize, this.totalRecords);
+        return numberFormat.format(this.rowOffset + (this.hasRecords ? this.records.length : 0));
     }
-
-    get _pageSizeStr() {
+    get totalLabel() {
+        return numberFormat.format(this.totalCount || 0) + (this.countCapped ? '+' : '');
+    }
+    get pageLabel() {
+        return `Page ${numberFormat.format(this.pageNumber)}`;
+    }
+    get isFirstPage() {
+        return this.pageNumber <= 1 || this.isLoading;
+    }
+    get isLastPage() {
+        return !this.hasMore || this.isLoading;
+    }
+    get pageSizeValue() {
         return String(this.pageSize);
     }
 
-    // ── Event handlers — all dispatch upward, no local state mutation ──────
+    // ── Datatable events → parent ──────────────────────────────────────────
 
-    /**
-     * Row action from lightning-datatable.
-     * Re-dispatch as `rowaction` for parent routing.
-     */
     handleRowAction(event) {
-        this.dispatchEvent(
-            new CustomEvent('rowaction', {
-                detail: {
-                    action : event.detail.action,
-                    row    : event.detail.row
-                }
-            })
-        );
+        this._emit('rowaction', { action: event.detail.action, row: event.detail.row });
     }
 
-    /**
-     * Row selection change.
-     * Dispatch `selectionchange` with full selected-rows array.
-     * Parent tracks; this component holds only IDs for the datatable key.
-     */
     handleRowSelection(event) {
-        const selectedRows = event.detail.selectedRows;
-        this._selectedIds  = selectedRows.map(r => r.Id);
-
-        this.dispatchEvent(
-            new CustomEvent('selectionchange', {
-                detail: { selectedRows }
-            })
-        );
+        this._emit('selectionchange', { selectedRows: event.detail.selectedRows });
     }
 
-    /**
-     * Inline edit save from lightning-datatable.
-     * Re-dispatch as `draftvalueschange` for parent accumulation.
-     *
-     * Parent pattern: merge incoming drafts with existing Map<Id, draft>,
-     * commit as single bulkified upsert on explicit Save button click.
-     */
+    handleSort(event) {
+        this._emit('sort', { fieldName: event.detail.fieldName, sortDirection: event.detail.sortDirection });
+    }
+
     handleSave(event) {
-        this.dispatchEvent(
-            new CustomEvent('draftvalueschange', {
-                detail: { draftValues: event.detail.draftValues }
-            })
-        );
+        this._emit('save', { draftValues: event.detail.draftValues });
     }
 
-    /**
-     * Cancel inline edits — notify parent to clear its draft state.
-     */
     handleCancel() {
-        this.dispatchEvent(new CustomEvent('draftvalueschange', {
-            detail: { draftValues: [] }
-        }));
+        this._emit('cancel', {});
     }
 
-    // ── Pagination ─────────────────────────────────────────────────────────
+    // ── Pager ──────────────────────────────────────────────────────────────
 
-    handlePrev() {
-        if (this.isFirstPage) return;
-        this._emitPageChange(this.pageNumber - 1);
+    handleFirst() {
+        this._emit('pagechange', { direction: 'first' });
     }
-
+    handlePrevious() {
+        this._emit('pagechange', { direction: 'previous' });
+    }
     handleNext() {
-        if (this.isLastPage) return;
-        this._emitPageChange(this.pageNumber + 1);
+        this._emit('pagechange', { direction: 'next' });
     }
 
     handlePageSizeChange(event) {
-        this.dispatchEvent(
-            new CustomEvent('pagechange', {
-                detail: { page: 1, pageSize: Number(event.target.value) }
-            })
-        );
+        this._emit('pagesizechange', { pageSize: Number(event.detail.value) });
     }
 
-    _emitPageChange(page) {
-        this.dispatchEvent(
-            new CustomEvent('pagechange', {
-                detail: { page, pageSize: this.pageSize }
-            })
-        );
+    _emit(name, detail) {
+        this.dispatchEvent(new CustomEvent(name, { detail }));
     }
 }

@@ -200,22 +200,22 @@ tbody td{padding:.6rem 1rem;color:var(--text2);vertical-align:middle;}
 
 <!-- Hero -->
 <div class="hero">
-  <p class="hero-eyebrow">LWC · Apex · lightning-datatable · Wipro × BCCL / Times of India</p>
+  <p class="hero-eyebrow">LWC · Apex · lightning-datatable · Keyset pagination</p>
   <h1 class="hero-title">Subscription Management Console</h1>
   <p class="hero-sub">
-    Production LWC system managing 10K+ subscriber records. Server-side OFFSET pagination,
-    draft-values bulk upsert, layered Apex service + selector architecture, and
-    full CRUD/FLS security enforcement.
+    LWC console for 10K+ subscriber records. Server-side keyset pagination with no 2,000-row
+    OFFSET ceiling, one-statement draft-values save, layered Apex service + selector,
+    and user-mode security on every query and write.
   </p>
   <div class="hero-tags">
     <span class="tag">LWC</span>
     <span class="tag">lightning-datatable</span>
-    <span class="tag">@wire</span>
+    <span class="tag">Imperative Apex</span>
     <span class="tag">CustomEvents</span>
     <span class="tag">Batch Apex</span>
-    <span class="tag">OFFSET Pagination</span>
+    <span class="tag">Keyset Pagination</span>
     <span class="tag">Draft-Values Pattern</span>
-    <span class="tag">WITH SECURITY_ENFORCED</span>
+    <span class="tag">USER_MODE</span>
     <span class="tag">Service Layer</span>
     <span class="tag">Selector Pattern</span>
   </div>
@@ -336,18 +336,18 @@ tbody td{padding:.6rem 1rem;color:var(--text2);vertical-align:middle;}
   <div class="decisions">
     <div class="decision-card">
       <div class="decision-num">Decision 01</div>
-      <div class="decision-title">OFFSET-SOQL Pagination</div>
-      <div class="decision-body">Client-side loading of 10K+ rows caused heap limit violations in profiling. Cursor-based pagination requires a stable unique sort field. <code>OFFSET</code> gives predictable, governor-limit-safe behaviour at this data volume.</div>
+      <div class="decision-title">Keyset Pagination</div>
+      <div class="decision-body">Loading 10K+ rows client-side hits heap limits, and SOQL <code>OFFSET</code> fails above 2,000 rows. Each page asks for the rows after the previous page's last <code>(sort value, Id)</code>, so every page costs one query and no row is skipped or repeated.</div>
     </div>
     <div class="decision-card">
       <div class="decision-num">Decision 02</div>
       <div class="decision-title">State Ownership in Parent</div>
-      <div class="decision-body">All state — <code>filterState</code>, <code>currentPage</code>, <code>selectedRows</code>, <code>draftValues</code> — lives in the parent. Children receive slices via <code>@api</code> and emit intent upward via <code>CustomEvent</code>. No child calls Apex directly.</div>
+      <div class="decision-body">All state — <code>filterState</code>, <code>pageNumber</code>, keyset <code>cursors</code>, <code>selectedRows</code>, <code>draftValues</code> — lives in the parent. Children receive slices via <code>@api</code> and emit intent upward via <code>CustomEvent</code>. No child calls Apex directly.</div>
     </div>
     <div class="decision-card">
       <div class="decision-num">Decision 03</div>
-      <div class="decision-title">Draft-Values Bulk Upsert</div>
-      <div class="decision-body">Inline edits accumulate in a <code>Map&lt;Id, draft&gt;</code> client-side. A single <code>upsert</code> on Save commit avoids per-row DML that would scatter across the 150 DML statement governor limit.</div>
+      <div class="decision-title">Draft-Values Bulk Save</div>
+      <div class="decision-body">Inline edits accumulate as datatable draft values. One <code>update as user</code> on Save avoids per-row DML; only Plan Type and dates are editable, and drafts are kept if the save fails.</div>
     </div>
     <div class="decision-card">
       <div class="decision-num">Decision 04</div>
@@ -361,8 +361,8 @@ tbody td{padding:.6rem 1rem;color:var(--text2);vertical-align:middle;}
     </div>
     <div class="decision-card">
       <div class="decision-num">Decision 06</div>
-      <div class="decision-title">WITH SECURITY_ENFORCED</div>
-      <div class="decision-body">All SOQL uses <code>WITH SECURITY_ENFORCED</code> in the Selector layer. Every consumer of the selector inherits CRUD/FLS enforcement automatically — no ad-hoc checks scattered across the codebase.</div>
+      <div class="decision-title">User-Mode Security</div>
+      <div class="decision-body">All SOQL runs in <code>USER_MODE</code> with bind variables, and all DML runs as the user. Every consumer of the selector inherits CRUD/FLS enforcement automatically — no ad-hoc checks scattered across the codebase.</div>
     </div>
   </div>
 </div>

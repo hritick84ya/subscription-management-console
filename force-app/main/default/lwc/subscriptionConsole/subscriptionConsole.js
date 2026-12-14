@@ -1,204 +1,311 @@
-import { LightningElement, track } from 'lwc';
+/**
+ * subscriptionConsole — parent container
+ *
+ * Owns all state: filters, sort, keyset page cursors, selection and drafts.
+ * The two children are presentational:
+ *   subscriptionFilters    → emits `filterchange`
+ *   subscriptionDataTable  → emits `pagechange`, `pagesizechange`, `sort`,
+ *                            `rowaction`, `selectionchange`, `save`, `cancel`
+ * Only this component calls Apex.
+ *
+ * PAGINATION: keyset. `cursors[n]` is the last row of page n ({ value, id }),
+ * so page n + 1 is requested with afterValue/afterId = cursors[n]. Going back
+ * reuses a stored cursor, so every page costs one query whatever its number,
+ * and there is no 2,000-row OFFSET ceiling.
+ *
+ * @author  Hritick Chourasia
+ * @github  https://github.com/hritick84ya
+ */
+import { LightningElement } from 'lwc';
 import { NavigationMixin } from 'lightning/navigation';
 import { ShowToastEvent } from 'lightning/platformShowToastEvent';
 
-import getSubscriptions  from '@salesforce/apex/SubscriptionService.getSubscriptions';
+import getSubscriptions from '@salesforce/apex/SubscriptionService.getSubscriptions';
 import saveSubscriptions from '@salesforce/apex/SubscriptionService.saveSubscriptions';
-import bulkUpdateStatus  from '@salesforce/apex/SubscriptionService.bulkUpdateStatus';
+import bulkUpdateStatus from '@salesforce/apex/SubscriptionService.bulkUpdateStatus';
 
-const STATUS_CONFIG = {
-    'Active'    : { label: '● Active',    style: 'color:#1a7d1a; font-weight:600;' },
-    'Suspended' : { label: '● Suspended', style: 'color:#b85c00; font-weight:600;' },
-    'Cancelled' : { label: '● Cancelled', style: 'color:#c62828; font-weight:600;' },
-    'Pending'   : { label: '● Pending',   style: 'color:#0070d2; font-weight:600;' }
+export const FILTER_DEBOUNCE_MS = 300;
+
+const STATUS_DISPLAY = {
+    Active: { icon: 'utility:success', cls: 'slds-text-color_success' },
+    Suspended: { icon: 'utility:pause', cls: 'slds-text-color_weak' },
+    Cancelled: { icon: 'utility:close', cls: 'slds-text-color_error' },
+    Pending: { icon: 'utility:clock', cls: '' }
 };
 
-// Static row actions — all options always present
-// Invalid transitions blocked in handleRowAction with a toast
-const ROW_ACTIONS = [
-    { label: 'View Details', name: 'view'       },
-    { label: 'Activate',     name: 'activate'   },
-    { label: 'Suspend',      name: 'suspend'    },
-    { label: 'Cancel',       name: 'cancel_sub' }
-];
+// action name → target status. Cancelled is terminal; Pending must be activated or suspended first.
+const ACTION_STATUS = { activate: 'Active', suspend: 'Suspended', cancel_sub: 'Cancelled' };
+export const VALID_ACTIONS = {
+    Active: ['suspend', 'cancel_sub'],
+    Suspended: ['activate', 'cancel_sub'],
+    Pending: ['activate', 'suspend'],
+    Cancelled: []
+};
+const ACTION_LABELS = { activate: 'Activate', suspend: 'Suspend', cancel_sub: 'Cancel subscription' };
+
+// Only the actions that are valid for this row's status are offered.
+function rowActions(row, doneCallback) {
+    const actions = [{ label: 'View details', name: 'view' }];
+    (VALID_ACTIONS[row.Status__c] || []).forEach((name) => actions.push({ label: ACTION_LABELS[name], name }));
+    doneCallback(actions);
+}
 
 const COLUMNS = [
+    { label: 'Subscription', fieldName: 'Name', type: 'text', sortable: true, initialWidth: 150 },
     { label: 'Subscriber ID', fieldName: 'SubscriberId__c', type: 'text', sortable: true },
-    { label: 'Status',        fieldName: 'statusLabel',     type: 'text', sortable: true,
-      cellAttributes: { style: { fieldName: 'statusStyle' }, alignment: 'left' } },
-    { label: 'Plan Type',     fieldName: 'PlanType__c',     type: 'text', sortable: true, editable: true },
-    { label: 'Start Date',    fieldName: 'StartDate__c',    type: 'date', sortable: true },
-    { label: 'End Date',      fieldName: 'EndDate__c',      type: 'date', sortable: true },
     {
-        label: 'Actions', type: 'action', fixedWidth: 100,
-        typeAttributes: { rowActions: ROW_ACTIONS }
-    }
+        label: 'Status',
+        fieldName: 'Status__c',
+        type: 'text',
+        cellAttributes: { iconName: { fieldName: 'statusIcon' }, class: { fieldName: 'statusClass' } }
+    },
+    { label: 'Plan Type', fieldName: 'PlanType__c', type: 'text', editable: true },
+    // date-local: Date fields have no time zone, so they must not be shifted by the browser's offset.
+    { label: 'Start Date', fieldName: 'StartDate__c', type: 'date-local', sortable: true, editable: true },
+    { label: 'End Date', fieldName: 'EndDate__c', type: 'date-local', sortable: true, editable: true },
+    { type: 'action', typeAttributes: { rowActions } }
 ];
 
-// Valid transitions — Cancelled is terminal
-const VALID_TRANSITIONS = {
-    'Active'    : ['suspend', 'cancel_sub'],
-    'Suspended' : ['activate', 'cancel_sub'],
-    'Pending'   : ['activate', 'suspend', 'cancel_sub'],
-    'Cancelled' : []
-};
-
 export default class SubscriptionConsole extends NavigationMixin(LightningElement) {
+    columns = COLUMNS;
 
-    @track subscriptions  = [];
-    @track draftValues    = [];
-    @track selectedRows   = [];
-    @track filterState    = {};
-    @track errorMessage   = null;
+    records = [];
+    totalCount = 0;
+    countCapped = false;
+    hasMore = false;
 
-    totalRecords   = 0;
-    currentPage    = 1;
-    pageSize       = 50;
-    isLoading      = false;
-    columns        = COLUMNS;
+    pageNumber = 1;
+    pageSize = 50;
+    cursors = [null];
+
+    sortedBy = 'Name';
+    sortedDirection = 'asc';
+    filterState = {};
+
+    selectedRows = [];
     selectedRowIds = [];
-    sortField      = 'SubscriberId__c';
-    sortAsc        = true;
+    draftValues = [];
 
-    connectedCallback() { this._load(); }
+    isLoading = false;
+    errorMessage = null;
+
+    _requestId = 0;
+    _filterTimer;
+
+    connectedCallback() {
+        this.load();
+    }
+
+    disconnectedCallback() {
+        clearTimeout(this._filterTimer);
+    }
 
     // ── Computed ───────────────────────────────────────────────────────────
-    get totalPages()     { return Math.max(1, Math.ceil(this.totalRecords / this.pageSize)); }
-    get isFirstPage()    { return this.currentPage <= 1; }
-    get isLastPage()     { return this.currentPage >= this.totalPages; }
-    get hasDraftValues() { return this.draftValues.length > 0; }
-    get hasSelectedRows(){ return this.selectedRows.length > 0; }
-    get selectedLabel()  { return `Activate (${this.selectedRows.length})`; }
-    get rowStart()       { return ((this.currentPage - 1) * this.pageSize) + 1; }
-    get rowEnd()         { return Math.min(this.currentPage * this.pageSize, this.totalRecords); }
-    get rowOffset()      { return (this.currentPage - 1) * this.pageSize; }
-    get sortDirection()  { return this.sortAsc ? 'asc' : 'desc'; }
 
-    // Smart bulk buttons — only show when a specific status is filtered
-    // Never show when "All Statuses" selected — mixed records can't be bulk actioned safely
-    get showBulkActivate() {
-        const s = this.filterState.status;
-        return this.hasSelectedRows && (s === 'Suspended' || s === 'Pending');
+    get hasSelection() {
+        return this.selectedRows.length > 0;
     }
-    get showBulkSuspend() {
-        const s = this.filterState.status;
-        return this.hasSelectedRows && (s === 'Active' || s === 'Pending');
+    get canBulkActivate() {
+        return this._allSelectedAllow('activate');
     }
-    get showBulkCancel() {
-        const s = this.filterState.status;
-        return this.hasSelectedRows && (s === 'Active' || s === 'Suspended' || s === 'Pending');
+    get canBulkSuspend() {
+        return this._allSelectedAllow('suspend');
+    }
+    get canBulkCancel() {
+        return this._allSelectedAllow('cancel_sub');
+    }
+    get cannotBulkActivate() {
+        return !this.canBulkActivate;
+    }
+    get cannotBulkSuspend() {
+        return !this.canBulkSuspend;
+    }
+    get cannotBulkCancel() {
+        return !this.canBulkCancel;
+    }
+    get selectionLabel() {
+        return `${this.selectedRows.length} selected`;
     }
 
-    // ── Load ───────────────────────────────────────────────────────────────
-    _load() {
+    _allSelectedAllow(action) {
+        return this.hasSelection && this.selectedRows.every((r) => (VALID_ACTIONS[r.Status__c] || []).includes(action));
+    }
+
+    // ── Data ───────────────────────────────────────────────────────────────
+
+    async load() {
+        const requestId = ++this._requestId;
+        const cursor = this.cursors[this.pageNumber - 1];
         this.isLoading = true;
-        this.clearError();
-        getSubscriptions({
-            filterState : JSON.stringify(this.filterState),
-            pageSize    : this.pageSize,
-            offset      : (this.currentPage - 1) * this.pageSize
-        })
-        .then(result => {
-            let records = result.records.map(r => {
-                const cfg = STATUS_CONFIG[r.Status__c] || { label: r.Status__c, style: 'color:#444;font-weight:600;' };
-                return { ...r, statusLabel: cfg.label, statusStyle: cfg.style };
+        this.errorMessage = null;
+        try {
+            const result = await getSubscriptions({
+                filterState: JSON.stringify(this.filterState),
+                pageSize: this.pageSize,
+                sortField: this.sortedBy,
+                sortDirection: this.sortedDirection,
+                afterValue: cursor ? cursor.value : null,
+                afterId: cursor ? cursor.id : null
             });
-            this.subscriptions = this._sort(records);
-            this.totalRecords  = result.totalCount;
-        })
-        .catch(error => { this.errorMessage = error?.body?.message || 'Failed to load records'; })
-        .finally(() => { this.isLoading = false; });
+            if (requestId !== this._requestId) {
+                return; // a newer request (e.g. faster typing) superseded this one
+            }
+            this.records = result.records.map((r) => {
+                const display = STATUS_DISPLAY[r.Status__c] || { icon: null, cls: '' };
+                return { ...r, statusIcon: display.icon, statusClass: display.cls };
+            });
+            this.totalCount = result.totalCount;
+            this.countCapped = result.countCapped;
+            this.hasMore = result.hasMore;
+            if (result.hasMore && this.records.length) {
+                const last = this.records[this.records.length - 1];
+                const value = last[this.sortedBy];
+                this.cursors[this.pageNumber] = { value: value === undefined ? null : value, id: last.Id };
+            }
+            this.selectedRows = [];
+            this.selectedRowIds = [];
+        } catch (error) {
+            if (requestId === this._requestId) {
+                this.errorMessage = reduceError(error, 'Failed to load subscriptions.');
+            }
+        } finally {
+            if (requestId === this._requestId) {
+                this.isLoading = false;
+            }
+        }
     }
 
-    _sort(records) {
-        const f = this.sortField, asc = this.sortAsc;
-        return [...records].sort((a, b) => {
-            const av = a[f] || '', bv = b[f] || '';
-            if (av < bv) return asc ? -1 : 1;
-            if (av > bv) return asc ? 1 : -1;
-            return 0;
-        });
+    _resetPaging() {
+        this.pageNumber = 1;
+        this.cursors = [null];
     }
 
-    // ── Handlers ───────────────────────────────────────────────────────────
-    handleSort(event) {
-        this.sortField = event.detail.fieldName;
-        this.sortAsc   = event.detail.sortDirection === 'asc';
-        this.subscriptions = this._sort(this.subscriptions);
+    reload() {
+        this._resetPaging();
+        return this.load();
     }
+
+    // ── Filters, sort, paging ──────────────────────────────────────────────
 
     handleFilterChange(event) {
-        this.filterState    = { ...event.detail };
-        this.currentPage    = 1;
-        this.draftValues    = [];
-        this.selectedRows   = [];
-        this.selectedRowIds = [];
-        this._load();
+        this.filterState = { ...event.detail };
+        this.draftValues = [];
+        clearTimeout(this._filterTimer);
+        // Debounced so typing in the search box sends one request, not one per key.
+        // eslint-disable-next-line @lwc/lwc/no-async-operation
+        this._filterTimer = setTimeout(() => this.reload(), FILTER_DEBOUNCE_MS);
     }
 
-    handlePrev() { if (!this.isFirstPage) { this.currentPage--; this._load(); } }
-    handleNext() { if (!this.isLastPage)  { this.currentPage++; this._load(); } }
+    handleSort(event) {
+        this.sortedBy = event.detail.fieldName;
+        this.sortedDirection = event.detail.sortDirection;
+        this.reload();
+    }
+
+    handlePageChange(event) {
+        const { direction } = event.detail;
+        if (direction === 'next' && this.hasMore) {
+            this.pageNumber += 1;
+        } else if (direction === 'previous' && this.pageNumber > 1) {
+            this.pageNumber -= 1;
+        } else if (direction === 'first') {
+            this.pageNumber = 1;
+        } else {
+            return;
+        }
+        this.load();
+    }
 
     handlePageSizeChange(event) {
-        this.pageSize    = Number(event.target.value);
-        this.currentPage = 1;
-        this._load();
+        this.pageSize = event.detail.pageSize;
+        this.reload();
     }
+
+    // ── Selection and actions ──────────────────────────────────────────────
 
     handleSelectionChange(event) {
-        this.selectedRows   = event.detail.selectedRows;
-        this.selectedRowIds = this.selectedRows.map(r => r.Id);
+        this.selectedRows = event.detail.selectedRows;
+        this.selectedRowIds = this.selectedRows.map((r) => r.Id);
     }
-
-    handleSave(event) {
-        const drafts = event?.detail?.draftValues || this.draftValues;
-        if (!drafts.length) return;
-        this.isLoading = true;
-        saveSubscriptions({ records: JSON.stringify(drafts) })
-        .then(() => { this.draftValues = []; this._toast('Success', 'Saved.', 'success'); this._load(); })
-        .catch(error => { this.errorMessage = error?.body?.message || 'Save failed'; })
-        .finally(() => { this.isLoading = false; });
-    }
-
-    handleCancelDrafts() { this.draftValues = []; }
 
     handleRowAction(event) {
         const { action, row } = event.detail;
-        const statusMap = { activate: 'Active', suspend: 'Suspended', cancel_sub: 'Cancelled' };
-
         if (action.name === 'view') {
-            window.open(`${window.location.origin}/lightning/r/Subscription__c/${row.Id}/view`, '_blank');
+            this[NavigationMixin.Navigate]({
+                type: 'standard__recordPage',
+                attributes: { recordId: row.Id, objectApiName: 'Subscription__c', actionName: 'view' }
+            });
             return;
         }
-
-        const allowed = VALID_TRANSITIONS[row.Status__c] || [];
-        if (!allowed.includes(action.name)) {
-            this._toast('Warning',
-                `Cannot ${action.label.toLowerCase()} a ${row.Status__c} subscription.`,
-                'warning');
-            return;
-        }
-
-        this._updateStatus([row.Id], statusMap[action.name]);
+        this.updateStatus([row.Id], ACTION_STATUS[action.name]);
     }
 
-    handleBulkActivate() { this._updateStatus(this.selectedRowIds, 'Active');    }
-    handleBulkSuspend()  { this._updateStatus(this.selectedRowIds, 'Suspended'); }
-    handleBulkCancel()   { this._updateStatus(this.selectedRowIds, 'Cancelled'); }
+    handleBulkActivate() {
+        this.updateStatus(this.selectedRowIds, 'Active');
+    }
+    handleBulkSuspend() {
+        this.updateStatus(this.selectedRowIds, 'Suspended');
+    }
+    handleBulkCancel() {
+        this.updateStatus(this.selectedRowIds, 'Cancelled');
+    }
 
-    _updateStatus(ids, status) {
-        if (!ids.length) return;
+    async updateStatus(ids, status) {
+        if (!ids.length || !status) {
+            return;
+        }
         this.isLoading = true;
-        bulkUpdateStatus({ recordIds: ids, status })
-        .then(() => {
-            this.selectedRows = []; this.selectedRowIds = [];
-            this._toast('Updated', `${ids.length} record(s) → ${status}.`, 'success');
-            this._load();
-        })
-        .catch(error => { this.errorMessage = error?.body?.message || 'Update failed'; })
-        .finally(() => { this.isLoading = false; });
+        try {
+            await bulkUpdateStatus({ recordIds: ids, status });
+            this.toast('Updated', `${ids.length} subscription(s) set to ${status}.`, 'success');
+            await this.load(); // stay on the current page
+        } catch (error) {
+            this.errorMessage = reduceError(error, 'Status update failed.');
+            this.isLoading = false;
+        }
     }
 
-    clearError() { this.errorMessage = null; }
-    _toast(title, message, variant) { this.dispatchEvent(new ShowToastEvent({ title, message, variant })); }
+    // ── Inline edit ────────────────────────────────────────────────────────
+
+    async handleSave(event) {
+        const drafts = event.detail.draftValues;
+        if (!drafts || !drafts.length) {
+            return;
+        }
+        this.isLoading = true;
+        try {
+            await saveSubscriptions({ records: JSON.stringify(drafts) });
+            this.draftValues = [];
+            this.toast('Saved', `${drafts.length} subscription(s) updated.`, 'success');
+            await this.load();
+        } catch (error) {
+            this.draftValues = drafts; // keep the edits so the user can correct them
+            this.errorMessage = reduceError(error, 'Save failed.');
+            this.isLoading = false;
+        }
+    }
+
+    handleCancelDrafts() {
+        this.draftValues = [];
+    }
+
+    clearError() {
+        this.errorMessage = null;
+    }
+
+    toast(title, message, variant) {
+        this.dispatchEvent(new ShowToastEvent({ title, message, variant }));
+    }
+}
+
+function reduceError(error, fallback) {
+    if (error && error.body) {
+        if (error.body.message) {
+            return error.body.message;
+        }
+        if (Array.isArray(error.body) && error.body.length) {
+            return error.body.map((e) => e.message).join(', ');
+        }
+    }
+    return (error && error.message) || fallback;
 }

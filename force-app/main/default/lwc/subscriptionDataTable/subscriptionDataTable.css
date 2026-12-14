@@ -1,31 +1,33 @@
 .datatable-wrapper {
-    overflow-x: auto;
-}
-
-.pagination {
-    padding: 0.5rem 0;
-    border-top: 1px solid #dddbda;
-    display: flex;
-    align-items: center;
-    flex-wrap: nowrap;
-}
-
-.page-number {
-    line-height: 2rem;
-    min-width: 4rem;
-    text-align: center;
-    display: inline-block;
+    height: 28rem;
+    overflow: auto;
 }
 
 .empty-state {
-    min-height: 200px;
+    min-height: 6rem;
 }
 
-/* Fix page-size combobox label wrapping */
-.page-size-selector {
-    white-space: nowrap;
+.pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    padding: 0.75rem 0;
+    border-top: 1px solid var(--slds-g-color-border-base-1, #dddbda);
 }
 
-.page-size-selector lightning-combobox {
-    min-width: 90px;
+.pager-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.page-label {
+    min-width: 5rem;
+    text-align: center;
+}
+
+.page-size {
+    width: 8rem;
 }

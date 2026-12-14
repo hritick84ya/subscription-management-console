@@ -1,7 +1,17 @@
-:host { display: block; width: 100%; }
+:host {
+    display: block;
+    width: 100%;
+}
 
-.bulk-actions {
+.toolbar {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.table-region {
+    position: relative;
+    min-height: 12rem;
 }

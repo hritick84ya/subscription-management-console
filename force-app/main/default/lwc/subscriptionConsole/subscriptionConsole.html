@@ -1,137 +1,81 @@
 <template>
-    <lightning-card icon-name="standard:contact_list">
-        <h2 slot="title">Subscription Management Console</h2>
+    <lightning-card icon-name="custom:custom41" title="Subscription Management Console">
+        <div class="slds-p-horizontal_medium">
+            <c-subscription-filters onfilterchange={handleFilterChange}></c-subscription-filters>
 
-        <!-- Filter Bar -->
-        <div class="slds-m-around_medium">
-            <c-subscription-filters onfilterchange={handleFilterChange}>
-            </c-subscription-filters>
-        </div>
-
-        <!-- Toolbar -->
-        <div class="slds-m-horizontal_medium slds-m-bottom_small">
-            <div class="slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
-                <div>
-                    <template lwc:if={isLoading}>
-                        <lightning-spinner alternative-text="Loading" size="small" variant="brand"></lightning-spinner>
-                    </template>
-                    <template lwc:if={totalRecords}>
-                        <span class="slds-text-body_small slds-text-color_weak">
-                            {totalRecords} records &nbsp;·&nbsp; Page {currentPage} of {totalPages}
-                        </span>
-                    </template>
-                </div>
-
-                <!-- Bulk action buttons with spacing -->
-                <div class="bulk-actions">
-                    <template lwc:if={showBulkActivate}>
-                        <lightning-button
-                            label={selectedLabel}
-                            variant="success"
-                            class="slds-m-right_x-small"
-                            onclick={handleBulkActivate}>
-                        </lightning-button>
-                    </template>
-                    <template lwc:if={showBulkSuspend}>
-                        <lightning-button
-                            label="Suspend Selected"
-                            variant="neutral"
-                            class="slds-m-right_x-small"
-                            onclick={handleBulkSuspend}>
-                        </lightning-button>
-                    </template>
-                    <template lwc:if={showBulkCancel}>
-                        <lightning-button
-                            label="Cancel Selected"
-                            variant="destructive-text"
-                            class="slds-m-right_x-small"
-                            onclick={handleBulkCancel}>
-                        </lightning-button>
-                    </template>
-                    <template lwc:if={hasDraftValues}>
-                        <lightning-button
-                            label="Save Changes"
-                            variant="brand"
-                            class="slds-m-right_x-small"
-                            onclick={handleSave}>
-                        </lightning-button>
-                        <lightning-button
-                            label="Cancel"
-                            variant="neutral"
-                            onclick={handleCancelDrafts}>
-                        </lightning-button>
-                    </template>
-                </div>
+            <!-- Bulk actions: each button is enabled only when every selected row allows it -->
+            <div class="toolbar slds-m-bottom_small">
+                <span class="slds-text-body_small slds-text-color_weak" data-id="selection">
+                    <template lwc:if={hasSelection}>{selectionLabel}</template>
+                    <template lwc:else>Select rows for bulk actions</template>
+                </span>
+                <lightning-button-group>
+                    <lightning-button
+                        label="Activate"
+                        icon-name="utility:success"
+                        disabled={cannotBulkActivate}
+                        onclick={handleBulkActivate}
+                        data-id="bulk-activate"
+                    ></lightning-button>
+                    <lightning-button
+                        label="Suspend"
+                        icon-name="utility:pause"
+                        disabled={cannotBulkSuspend}
+                        onclick={handleBulkSuspend}
+                        data-id="bulk-suspend"
+                    ></lightning-button>
+                    <lightning-button
+                        label="Cancel"
+                        icon-name="utility:close"
+                        variant="destructive-text"
+                        disabled={cannotBulkCancel}
+                        onclick={handleBulkCancel}
+                        data-id="bulk-cancel"
+                    ></lightning-button>
+                </lightning-button-group>
             </div>
-        </div>
 
-        <!-- Error -->
-        <template lwc:if={errorMessage}>
-            <div class="slds-m-horizontal_medium slds-m-bottom_small">
-                <div class="slds-notify slds-notify_alert slds-alert_error" role="alert">
-                    {errorMessage}
+            <template lwc:if={errorMessage}>
+                <div class="slds-notify slds-notify_alert slds-alert_error slds-m-bottom_small" role="alert" data-id="error">
+                    <span class="slds-assistive-text">Error</span>
+                    <h2>{errorMessage}</h2>
                     <div class="slds-notify__close">
                         <lightning-button-icon
                             icon-name="utility:close"
+                            variant="bare-inverse"
                             alternative-text="Close"
-                            onclick={clearError}>
-                        </lightning-button-icon>
+                            onclick={clearError}
+                        ></lightning-button-icon>
                     </div>
                 </div>
-            </div>
-        </template>
+            </template>
 
-        <!-- Datatable -->
-        <lightning-datatable
-            key-field="Id"
-            data={subscriptions}
-            columns={columns}
-            draft-values={draftValues}
-            selected-rows={selectedRowIds}
-            max-row-selection="200"
-            show-row-number-column
-            row-number-offset={rowOffset}
-            sorted-by={sortField}
-            sorted-direction={sortDirection}
-            onrowaction={handleRowAction}
-            onrowselection={handleSelectionChange}
-            onsort={handleSort}
-            onsave={handleSave}
-            oncancel={handleCancelDrafts}>
-        </lightning-datatable>
-
-        <!-- Pagination -->
-        <div class="slds-m-around_medium slds-grid slds-grid_align-spread slds-grid_vertical-align-center">
-            <span class="slds-text-body_small slds-text-color_weak">
-                Showing {rowStart}–{rowEnd} of {totalRecords}
-            </span>
-            <div class="slds-button-group">
-                <lightning-button-icon
-                    icon-name="utility:chevronleft"
-                    alternative-text="Previous"
-                    disabled={isFirstPage}
-                    onclick={handlePrev}
-                    variant="border-filled">
-                </lightning-button-icon>
-                <span class="slds-m-horizontal_small slds-text-body_small" style="line-height:2rem">
-                    {currentPage} / {totalPages}
-                </span>
-                <lightning-button-icon
-                    icon-name="utility:chevronright"
-                    alternative-text="Next"
-                    disabled={isLastPage}
-                    onclick={handleNext}
-                    variant="border-filled">
-                </lightning-button-icon>
-            </div>
-            <div>
-                <select class="slds-select" style="width:auto" onchange={handlePageSizeChange}>
-                    <option value="25">25 / page</option>
-                    <option value="50" selected>50 / page</option>
-                    <option value="100">100 / page</option>
-                </select>
+            <div class="table-region">
+                <template lwc:if={isLoading}>
+                    <lightning-spinner alternative-text="Loading" size="small"></lightning-spinner>
+                </template>
+                <c-subscription-data-table
+                    records={records}
+                    columns={columns}
+                    draft-values={draftValues}
+                    selected-row-ids={selectedRowIds}
+                    sorted-by={sortedBy}
+                    sorted-direction={sortedDirection}
+                    page-number={pageNumber}
+                    page-size={pageSize}
+                    total-count={totalCount}
+                    count-capped={countCapped}
+                    has-more={hasMore}
+                    is-loading={isLoading}
+                    onpagechange={handlePageChange}
+                    onpagesizechange={handlePageSizeChange}
+                    onsort={handleSort}
+                    onrowaction={handleRowAction}
+                    onselectionchange={handleSelectionChange}
+                    onsave={handleSave}
+                    oncancel={handleCancelDrafts}
+                ></c-subscription-data-table>
             </div>
         </div>
-
     </lightning-card>
 </template>

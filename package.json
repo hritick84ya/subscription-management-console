@@ -1,0 +1,12 @@
+{
+  "name": "subscription-management-console",
+  "private": true,
+  "description": "Salesforce LWC console with keyset pagination over Subscription__c",
+  "scripts": {
+    "test": "sfdx-lwc-jest",
+    "test:coverage": "sfdx-lwc-jest --coverage"
+  },
+  "devDependencies": {
+    "@salesforce/sfdx-lwc-jest": "^7.0.0"
+  }
+}

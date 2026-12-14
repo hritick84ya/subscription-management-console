@@ -1,78 +1,75 @@
 <template>
     <div class="datatable-wrapper">
-
-        <!-- ── Data table ──────────────────────────────────── -->
         <lightning-datatable
             key-field="Id"
-            data={data}
+            data={records}
             columns={columns}
             draft-values={draftValues}
-            selected-rows={_selectedIds}
-            hide-checkbox-column={noData}
+            selected-rows={selectedRowIds}
+            sorted-by={sortedBy}
+            sorted-direction={sortedDirection}
             max-row-selection="200"
+            show-row-number-column
+            row-number-offset={rowOffset}
             onrowaction={handleRowAction}
             onrowselection={handleRowSelection}
+            onsort={handleSort}
             onsave={handleSave}
-            oncancel={handleCancel}>
-        </lightning-datatable>
+            oncancel={handleCancel}
+        ></lightning-datatable>
+    </div>
 
-        <!-- ── Empty state ─────────────────────────────────── -->
-        <template lwc:if={noData}>
-            <div class="empty-state slds-align_absolute-center slds-p-around_large">
-                <div class="slds-illustration slds-illustration_small">
-                    <div class="slds-text-longform slds-text-align_center">
-                        <p class="slds-text-heading_medium">No records found</p>
-                        <p class="slds-text-body_regular slds-text-color_weak">
-                            Adjust your filters or clear the search to see results.
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </template>
+    <template lwc:if={showEmptyState}>
+        <div class="empty-state slds-p-around_large slds-text-align_center" data-id="empty">
+            <p class="slds-text-heading_small">No subscriptions found</p>
+            <p class="slds-text-body_regular slds-text-color_weak">Adjust the filters or clear the search.</p>
+        </div>
+    </template>
 
-        <!-- ── Pagination ──────────────────────────────────── -->
-        <template lwc:else>
-            <div class="pagination slds-grid slds-grid_align-spread slds-grid_vertical-align-center slds-m-top_small">
+    <div class="pager">
+        <span class="slds-text-body_small slds-text-color_weak" data-id="range">
+            Showing {rowStart}–{rowEnd} of {totalLabel}
+        </span>
 
-                <div class="page-info slds-text-body_small slds-text-color_weak">
-                    Showing {rowStart}–{rowEnd} of {totalRecords}
-                </div>
+        <div class="pager-controls">
+            <lightning-button-icon
+                icon-name="utility:jump_to_left"
+                alternative-text="First page"
+                variant="border-filled"
+                size="small"
+                disabled={isFirstPage}
+                onclick={handleFirst}
+                data-id="first"
+            ></lightning-button-icon>
+            <lightning-button-icon
+                icon-name="utility:chevronleft"
+                alternative-text="Previous page"
+                variant="border-filled"
+                size="small"
+                disabled={isFirstPage}
+                onclick={handlePrevious}
+                data-id="previous"
+            ></lightning-button-icon>
+            <span class="page-label slds-text-body_small" data-id="page">{pageLabel}</span>
+            <lightning-button-icon
+                icon-name="utility:chevronright"
+                alternative-text="Next page"
+                variant="border-filled"
+                size="small"
+                disabled={isLastPage}
+                onclick={handleNext}
+                data-id="next"
+            ></lightning-button-icon>
+        </div>
 
-                <div class="page-controls slds-button-group">
-                    <lightning-button-icon
-                        icon-name="utility:chevronleft"
-                        alternative-text="Previous page"
-                        disabled={isFirstPage}
-                        onclick={handlePrev}
-                        variant="border-filled"
-                        size="small">
-                    </lightning-button-icon>
-
-                    <span class="page-number slds-m-horizontal_small slds-text-body_small">
-                        {pageNumber} / {totalPages}
-                    </span>
-
-                    <lightning-button-icon
-                        icon-name="utility:chevronright"
-                        alternative-text="Next page"
-                        disabled={isLastPage}
-                        onclick={handleNext}
-                        variant="border-filled"
-                        size="small">
-                    </lightning-button-icon>
-                </div>
-
-                <div class="page-size-selector">
-                    <label class="slds-assistive-text">Rows per page</label>
-                    <select class="slds-select" onchange={handlePageSizeChange}>
-                        <option value="25">25 rows</option>
-                        <option value="50">50 rows</option>
-                        <option value="100">100 rows</option>
-                    </select>
-                </div>
-
-            </div>
-        </template>
-
+        <lightning-combobox
+            class="page-size"
+            label="Rows per page"
+            variant="label-hidden"
+            options={pageSizeOptions}
+            value={pageSizeValue}
+            onchange={handlePageSizeChange}
+            data-id="page-size"
+        ></lightning-combobox>
     </div>
 </template>

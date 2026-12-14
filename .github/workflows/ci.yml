@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    env:
+      SFDX_AUTH_URL: ${{ secrets.SFDX_AUTH_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Check metadata XML is well formed
+        run: |
+          sudo apt-get install -y libxml2-utils > /dev/null
+          find force-app -name '*.xml' -print0 | xargs -0 xmllint --noout
+
+      - name: Check SOQL OFFSET has not crept back in
+        run: |
+          # comment lines (// or *) are allowed to mention it
+          if grep -rniE '\bOFFSET\b' force-app/main/default/classes --include='*.cls' | grep -viE '^\S+:[0-9]+:\s*(//|\*)'; then
+            echo "OFFSET found in Apex. Use keyset pagination (see SubscriptionSelector)."
+            exit 1
+          fi
+          echo "ok"
+
+      - name: Jest (LWC)
+        run: |
+          npm ci
+          npm run test:coverage
+
+      # Runs only when the repository has an SFDX_AUTH_URL secret for a test org
+      # (sf org display --verbose --target-org <alias> shows the Sfdx Auth Url).
+      - name: Install Salesforce CLI
+        if: env.SFDX_AUTH_URL != ''
+        run: npm install --global @salesforce/cli
+
+      - name: Validate deploy and run Apex tests
+        if: env.SFDX_AUTH_URL != ''
+        run: |
+          echo "$SFDX_AUTH_URL" > auth.txt
+          sf org login sfdx-url --sfdx-url-file auth.txt --alias ci
+          rm auth.txt
+          sf project deploy validate --target-org ci --source-dir force-app \
+            --test-level RunSpecifiedTests --tests SubscriptionServiceTest --wait 30

@@ -25,3 +25,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Jest coverage
+coverage/
+
+# Editor index files
+.allai/
